@@ -1,0 +1,56 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI MESSENGER</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>✦ AI MESSENGER</h1>
+    <p>MULTI-AI TEAM WORKSPACE</p>
+  </header>
+
+  <aside>
+    <h3>AI TEAM</h3>
+    <div class="member">🤖 ChatGPT <span>READY</span></div>
+    <div class="member">🟠 Claude <span>READY</span></div>
+    <div class="member">💎 Gemini <span>READY</span></div>
+    <div class="member">🧪 Tester <span>READY</span></div>
+    <h3>WORKSPACE</h3>
+    <p>Project: AI MESSENGER</p>
+    <button onclick="showSettings()">API SETTINGS</button>
+  </aside>
+
+  <main>
+    <h2>GROUP CHAT</h2>
+    <div id="chat">
+      <div class="message system">
+        Welcome to AI MESSENGER! Send a message to your AI team.
+      </div>
+    </div>
+
+    <div class="composer">
+      <textarea id="message" placeholder="Message your AI team..."></textarea>
+      <button id="send" onclick="sendMessage()">SEND ➤</button>
+    </div>
+    <div id="status">Ready</div>
+  </main>
+</div>
+
+<div id="settings" class="modal">
+  <div class="panel">
+    <h2>API SETTINGS</h2>
+    <label>Secure Backend URL</label>
+    <input id="apiUrl" placeholder="https://your-worker.workers.dev">
+    <button onclick="saveSettings()">SAVE</button>
+    <button onclick="showSettings()">CLOSE</button>
+  </div>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
