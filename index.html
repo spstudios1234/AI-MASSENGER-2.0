@@ -1,11 +1,11 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AI MESSENGER</title>
+<title>AI MESSENGER | SP STUDIOS</title>
 <link rel="stylesheet" href="style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
 </head>
 <body>
 <div class="app">
@@ -22,32 +22,81 @@
     <div class="member">🧪 Tester <span>READY</span></div>
     <h3>WORKSPACE</h3>
     <p>Project: AI MESSENGER</p>
+    <button class="nav-button active" id="chatTab" onclick="switchView('chatView')">GROUP CHAT</button>
+    <button class="nav-button" id="builderTab" onclick="switchView('builderView')">FILE BUILDER</button>
     <button onclick="showSettings()">API SETTINGS</button>
   </aside>
 
   <main>
-    <h2>GROUP CHAT</h2>
-    <div id="chat">
-      <div class="message system">
-        Welcome to AI MESSENGER! Send a message to your AI team.
+    <section id="chatView" class="view active-view">
+      <h2>GROUP CHAT</h2>
+      <div id="chat">
+        <div class="message system">Welcome to AI MESSENGER! Send a message to your AI team.</div>
       </div>
-    </div>
+      <div class="composer">
+        <textarea id="message" placeholder="Message your AI team..."></textarea>
+        <button id="send" onclick="sendMessage()">SEND ➤</button>
+      </div>
+      <div id="status">Ready</div>
+    </section>
 
-    <div class="composer">
-      <textarea id="message" placeholder="Message your AI team..."></textarea>
-      <button id="send" onclick="sendMessage()">SEND ➤</button>
-    </div>
-    <div id="status">Ready</div>
+    <section id="builderView" class="view">
+      <h2>✦ ADVANCED FILE BUILDER</h2>
+      <p class="muted">ChatGPT plans · Gemini reviews · Claude builds</p>
+      <label for="buildTask">Describe the project you want to create</label>
+      <textarea id="buildTask" class="task-input" placeholder="Example: Create a responsive portfolio website with a home page, project cards, contact form and dark theme."></textarea>
+      <div class="builder-actions">
+        <button id="buildButton" onclick="startBuild()">START BUILDING</button>
+        <button class="secondary" onclick="clearBuilder()">CLEAR</button>
+      </div>
+
+      <div class="workflow">
+        <div class="workflow-step" id="plannerStep"><b>🤖 ChatGPT Planner</b><span>Waiting</span></div>
+        <div class="workflow-step" id="reviewerStep"><b>💎 Gemini Reviewer</b><span>Waiting</span></div>
+        <div class="workflow-step" id="developerStep"><b>🟠 Claude Developer</b><span>Waiting</span></div>
+      </div>
+      <div id="buildStatus" class="status-line" role="status">Ready to build.</div>
+
+      <div id="buildResults" class="build-results hidden">
+        <div class="result-column">
+          <h3>GENERATED FILES</h3>
+          <div id="fileList" class="file-list"></div>
+          <div class="builder-actions">
+            <button id="zipButton" onclick="downloadProjectZip()">DOWNLOAD ZIP</button>
+            <button class="secondary" onclick="downloadSelectedFile()">DOWNLOAD FILE</button>
+          </div>
+        </div>
+        <div class="result-column">
+          <h3 id="selectedFileTitle">CODE VIEWER</h3>
+          <pre id="codeViewer" class="code-viewer">Generated code will appear here.</pre>
+        </div>
+        <div class="preview-column">
+          <div class="preview-heading">
+            <h3>LIVE PREVIEW</h3>
+            <div>
+              <button class="secondary small" onclick="refreshPreview()">REFRESH</button>
+              <button class="secondary small" onclick="openPreview()">OPEN TAB</button>
+            </div>
+          </div>
+          <iframe id="previewFrame" title="Generated project preview" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
+          <p class="muted tiny">Preview runs in an isolated sandbox. Treat generated code as untrusted.</p>
+        </div>
+        <div class="plan-review">
+          <details><summary>ChatGPT project plan</summary><pre id="planText"></pre></details>
+          <details><summary>Gemini review</summary><pre id="reviewText"></pre></details>
+        </div>
+      </div>
+    </section>
   </main>
 </div>
 
 <div id="settings" class="modal">
   <div class="panel">
     <h2>API SETTINGS</h2>
-    <label>Secure Backend URL</label>
-    <input id="apiUrl" placeholder="https://your-worker.workers.dev">
+    <label for="apiUrl">Secure Backend URL</label>
+    <input id="apiUrl" placeholder="https://your-site.netlify.app/.netlify/functions/chat">
     <button onclick="saveSettings()">SAVE</button>
-    <button onclick="showSettings()">CLOSE</button>
+    <button class="secondary" onclick="showSettings()">CLOSE</button>
   </div>
 </div>
 
