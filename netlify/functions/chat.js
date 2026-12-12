@@ -33,22 +33,17 @@ export const handler = async (event) => {
 
     if (!apiKey) {
       return send(500, {
-        error: "OPENROUTER_API_KEY is missing in Netlify."
+        error: "OPENROUTER_API_KEY is missing."
       });
     }
 
-    let body;
-
-    try {
-      body = JSON.parse(event.body || "{}");
-    } catch {
-      return send(400, { error: "Invalid JSON request." });
-    }
-
+    const body = JSON.parse(event.body || "{}");
     const message = body.message;
 
     if (typeof message !== "string" || !message.trim()) {
-      return send(400, { error: "Message is required." });
+      return send(400, {
+        error: "Message is required."
+      });
     }
 
     const models = [
@@ -76,26 +71,37 @@ export const handler = async (event) => {
           .slice(-12)
       : [];
 
-    const messages = [
-      {
-        role: "system",
-        content:
-          "You are a member of AI MESSENGER, a collaborative AI team. " +
-          "Help the user clearly and accurately. " +
-          "You can see previous messages from other AI team members. " +
-          "Build on their ideas and provide your own useful contribution."
-      },
-      ...history,
-      {
-        role: "user",
-        content: message.trim()
-      }
-    ];
+    const sharedContext = [];
 
     const replies = [];
 
     for (const ai of models) {
       try {
+        const messages = [
+          {
+            role: "system",
+            content:
+              "You are " + ai.name +
+              ", a member of AI MESSENGER. " +
+              "You are collaborating with ChatGPT, Claude and Gemini. " +
+              "Read the shared team discussion and provide a helpful response."
+          },
+
+          ...history,
+
+          ...sharedContext.map(item => ({
+            role: "user",
+            content:
+              "Previous team member " + item.name +
+              " contributed this response:\n" + item.text
+          })),
+
+          {
+            role: "user",
+            content: message.trim()
+          }
+        ];
+
         const apiResponse = await fetch(
           "https://openrouter.ai/api/v1/chat/completions",
           {
@@ -119,15 +125,13 @@ export const handler = async (event) => {
         const data = await apiResponse.json();
 
         if (!apiResponse.ok || data.error) {
-          const errorDetails = JSON.stringify(
+          const details = JSON.stringify(
             data.error || data
           ).slice(0, 1200);
 
           replies.push({
             name: ai.name,
-            text:
-              `API Error: ${errorDetails} ` +
-              `(HTTP ${apiResponse.status})`,
+            text: `API Error: ${details}`,
             status: "error"
           });
 
@@ -140,7 +144,7 @@ export const handler = async (event) => {
         if (!reply) {
           replies.push({
             name: ai.name,
-            text: "The AI returned an empty response.",
+            text: "Empty response from AI.",
             status: "error"
           });
 
@@ -153,10 +157,9 @@ export const handler = async (event) => {
           status: "success"
         });
 
-        // The next AI can see this AI's response.
-        messages.push({
-          role: "assistant",
-          content: `${ai.name}: ${reply}`
+        sharedContext.push({
+          name: ai.name,
+          text: reply
         });
 
       } catch (error) {
