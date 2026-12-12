@@ -202,8 +202,8 @@ function makePreviewDocument() {
     .map(file => file.content).join("\n");
   const js = generatedFiles.filter(file => file.name.toLowerCase().endsWith(".js"))
     .map(file => file.content).join("\n");
-  const styleTag = css ? "<style>\\n" + css.replace(new RegExp("</style", "gi"), "<\\\\/style") + "\\n</style>" : "";
-  const scriptTag = js ? "<script>\\n" + js.replace(new RegExp("</script", "gi"), "<\\\\/script") + "\\n</scr" + "ipt>" : "";
+  const styleTag = css ? "<style>" + css + "</style>" : "";
+  const scriptTag = js ? "<script>" + js + "</scr" + "ipt>" : "";
   if (new RegExp("<head[^>]*>", "i").test(html)) html = html.replace(new RegExp("<head[^>]*>", "i"), match => match + styleTag);
   else html = "<head>" + styleTag + "</head>" + html;
   if (new RegExp("</body>", "i").test(html)) html = html.replace(new RegExp("</body>", "i"), scriptTag + "</body>");
