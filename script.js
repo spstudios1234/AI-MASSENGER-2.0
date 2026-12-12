@@ -2,17 +2,19 @@
 const chat = document.getElementById("chat");
 const statusBox = document.getElementById("status");
 
+let conversationHistory = [];
+
 function addMessage(name, message, type) {
   const div = document.createElement("div");
   div.className = "message " + type;
 
   const title = document.createElement("strong");
-  title.textContent = name + "\n";
+  title.textContent = name;
 
   const content = document.createElement("span");
   content.textContent = message;
 
-  div.append(title, content);
+  div.append(title, document.createElement("br"), content);
   chat.appendChild(div);
   chat.scrollTop = chat.scrollHeight;
 }
@@ -24,12 +26,16 @@ function showSettings() {
 function saveSettings() {
   const url = document.getElementById("apiUrl").value.trim();
 
-  if (!url.startsWith("https://")) {
+  if (url && !url.startsWith("https://")) {
     alert("Enter a valid HTTPS backend URL");
     return;
   }
 
-  localStorage.setItem("AI_MESSENGER_BACKEND", url);
+  localStorage.setItem(
+    "AI_MESSENGER_BACKEND",
+    url || window.location.origin + "/.netlify/functions/chat"
+  );
+
   showSettings();
   statusBox.textContent = "Backend URL saved.";
 }
@@ -40,25 +46,32 @@ async function sendMessage() {
 
   if (!message) return;
 
-  const backend = localStorage.getItem("AI_MESSENGER_BACKEND");
-
-  if (!backend) {
-    alert("First configure your API backend.");
-    showSettings();
-    return;
-  }
+  const backend =
+    localStorage.getItem("AI_MESSENGER_BACKEND") ||
+    window.location.origin + "/.netlify/functions/chat";
 
   addMessage("YOU", message, "user");
-  input.value = "";
+  conversationHistory.push({
+    role: "user",
+    content: message
+  });
 
+  input.value = "";
   statusBox.textContent = "AI TEAM IS THINKING...";
-  document.getElementById("send").disabled = true;
+
+  const sendButton = document.getElementById("send");
+  sendButton.disabled = true;
 
   try {
-    const response = await fetch(backend + "/chat", {
+    const response = await fetch(backend, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message })
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        message,
+        history: conversationHistory.slice(-12)
+      })
     });
 
     const data = await response.json();
@@ -69,6 +82,11 @@ async function sendMessage() {
 
     for (const reply of data.replies || []) {
       addMessage(reply.name, reply.text, "ai");
+
+      conversationHistory.push({
+        role: "assistant",
+        content: `${reply.name}: ${reply.text}`
+      });
     }
 
     statusBox.textContent = "AI TEAM FINISHED.";
@@ -77,6 +95,6 @@ async function sendMessage() {
     addMessage("SYSTEM", error.message, "system");
     statusBox.textContent = "Connection error.";
   } finally {
-    document.getElementById("send").disabled = false;
+    sendButton.disabled = false;
   }
 }
