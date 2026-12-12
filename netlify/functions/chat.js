@@ -1,14 +1,17 @@
 
 exports.handler = async function (event) {
   const headers = {
-    "Content-Type": "application/json"
+    "Content-Type": "application/json",
+    "Cache-Control": "no-store"
   };
 
   if (event.httpMethod !== "POST") {
     return {
       statusCode: 405,
       headers,
-      body: JSON.stringify({ error: "POST only" })
+      body: JSON.stringify({
+        error: "Method not allowed. Use POST."
+      })
     };
   }
 
@@ -19,21 +22,27 @@ exports.handler = async function (event) {
       statusCode: 500,
       headers,
       body: JSON.stringify({
-        error: "OPENROUTER_API_KEY is missing"
+        error: "OPENROUTER_API_KEY is missing."
       })
     };
   }
 
   try {
-    const { message, history = [] } =
-      JSON.parse(event.body || "{}");
+    const body = JSON.parse(event.body || "{}");
+    const message = body.message;
+    const history = Array.isArray(body.history)
+      ? body.history
+      : [];
 
-    if (!message || typeof message !== "string") {
+    if (
+      typeof message !== "string" ||
+      !message.trim()
+    ) {
       return {
         statusCode: 400,
         headers,
         body: JSON.stringify({
-          error: "Message is required"
+          error: "Please enter a message."
         })
       };
     }
@@ -57,22 +66,29 @@ exports.handler = async function (event) {
       {
         role: "system",
         content:
-          "You are a member of AI MESSENGER, a collaborative AI team. Give helpful, clear answers. Consider previous team members' replies."
-      },
-      ...history
-        .filter(item =>
-          ["user", "assistant"].includes(item.role)
-        )
-        .slice(-12)
-        .map(item => ({
-          role: item.role,
-          content: String(item.content).slice(0, 4000)
-        })),
-      {
-        role: "user",
-        content: message
+          "You are part of AI MESSENGER, a collaborative AI team. " +
+          "Answer helpfully and clearly. Consider the user's message " +
+          "and the other AI team members' previous replies."
       }
     ];
+
+    for (const item of history.slice(-12)) {
+      if (
+        item &&
+        ["user", "assistant"].includes(item.role) &&
+        typeof item.content === "string"
+      ) {
+        messages.push({
+          role: item.role,
+          content: item.content.slice(0, 4000)
+        });
+      }
+    }
+
+    messages.push({
+      role: "user",
+      content: message.trim().slice(0, 4000)
+    });
 
     const replies = [];
 
@@ -84,43 +100,70 @@ exports.handler = async function (event) {
             method: "POST",
             headers: {
               "Authorization": `Bearer ${apiKey}`,
-              "Content-Type": "application/json"
+              "Content-Type": "application/json",
+              "HTTP-Referer":
+                "https://stellular-phoenix-f3882f.netlify.app",
+              "X-Title": "AI MESSENGER"
             },
             body: JSON.stringify({
               model: ai.model,
-              messages,
-              max_tokens: 250
+              messages: messages,
+              max_tokens: 400,
+              temperature: 0.7
             })
           }
         );
 
         const data = await response.json();
 
-        if (!response.ok) {
+        if (!response.ok || data.error) {
+          const errorMessage =
+            data.error?.message || "Provider request failed";
+
+          const errorCode =
+            data.error?.code || response.status;
+
+          const errorType =
+            data.error?.metadata?.error_type || "Unknown";
+
           throw new Error(
-            data.error?.message || "AI request failed"
+            `${errorMessage} (Code: ${errorCode}, Type: ${errorType})`
           );
         }
 
         const reply =
-          data.choices?.[0]?.message?.content ||
-          "No response received.";
+          data.choices?.[0]?.message?.content;
+
+        if (!reply) {
+          throw new Error("Empty response from provider.");
+        }
 
         replies.push({
           name: ai.name,
-          text: reply
+          text: reply,
+          status: "success"
         });
 
-        // The next AI can see this AI's reply.
+        // Next AI can see the previous AI's answer.
         messages.push({
           role: "assistant",
           content: `${ai.name}: ${reply}`
         });
 
       } catch (error) {
+        console.error(`${ai.name} error:`, error.message);
+
         replies.push({
           name: ai.name,
-          text: `Unable to respond: ${error.message}`
+          text: `Unable to respond: ${error.message}`,
+          status: "error"
+        });
+
+        // Let the next AI know a teammate was unavailable.
+        messages.push({
+          role: "assistant",
+          content:
+            `${ai.name} could not respond. Continue helping the user.`
         });
       }
     }
@@ -128,15 +171,20 @@ exports.handler = async function (event) {
     return {
       statusCode: 200,
       headers,
-      body: JSON.stringify({ replies })
+      body: JSON.stringify({
+        success: true,
+        replies: replies
+      })
     };
 
   } catch (error) {
+    console.error("AI MESSENGER backend error:", error);
+
     return {
       statusCode: 500,
       headers,
       body: JSON.stringify({
-        error: "Server error"
+        error: error.message || "Internal server error."
       })
     };
   }
