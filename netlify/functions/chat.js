@@ -20,7 +20,7 @@ export const handler = async (event) => {
   if (event.httpMethod === "GET") {
     return send(200, {
       success: true,
-      message: "AI MESSENGER backend is running."
+      message: "AI MESSENGER discussion backend is running."
     });
   }
 
@@ -38,9 +38,12 @@ export const handler = async (event) => {
     }
 
     const body = JSON.parse(event.body || "{}");
-    const message = body.message;
+    const userMessage = body.message;
 
-    if (typeof message !== "string" || !message.trim()) {
+    if (
+      typeof userMessage !== "string" ||
+      !userMessage.trim()
+    ) {
       return send(400, {
         error: "Message is required."
       });
@@ -71,38 +74,11 @@ export const handler = async (event) => {
           .slice(-12)
       : [];
 
-    const sharedContext = [];
+    const teamReplies = [];
 
-    const replies = [];
-
-    for (const ai of models) {
+    async function askAI(ai, messages) {
       try {
-        const messages = [
-          {
-            role: "system",
-            content:
-              "You are " + ai.name +
-              ", a member of AI MESSENGER. " +
-              "You are collaborating with ChatGPT, Claude and Gemini. " +
-              "Read the shared team discussion and provide a helpful response."
-          },
-
-          ...history,
-
-          ...sharedContext.map(item => ({
-            role: "user",
-            content:
-              "Previous team member " + item.name +
-              " contributed this response:\n" + item.text
-          })),
-
-          {
-            role: "user",
-            content: message.trim()
-          }
-        ];
-
-        const apiResponse = await fetch(
+        const result = await fetch(
           "https://openrouter.ai/api/v1/chat/completions",
           {
             method: "POST",
@@ -122,58 +98,137 @@ export const handler = async (event) => {
           }
         );
 
-        const data = await apiResponse.json();
+        const data = await result.json();
 
-        if (!apiResponse.ok || data.error) {
-          const details = JSON.stringify(
-            data.error || data
-          ).slice(0, 1200);
-
-          replies.push({
+        if (!result.ok || data.error) {
+          return {
             name: ai.name,
-            text: `API Error: ${details}`,
+            text: "API Error: " +
+              JSON.stringify(data.error || data).slice(0, 1000),
             status: "error"
-          });
-
-          continue;
+          };
         }
 
-        const reply =
+        const text =
           data.choices?.[0]?.message?.content;
 
-        if (!reply) {
-          replies.push({
+        if (!text) {
+          return {
             name: ai.name,
-            text: "Empty response from AI.",
+            text: "Empty AI response.",
             status: "error"
-          });
-
-          continue;
+          };
         }
 
-        replies.push({
+        return {
           name: ai.name,
-          text: reply,
+          text,
           status: "success"
-        });
-
-        sharedContext.push({
-          name: ai.name,
-          text: reply
-        });
+        };
 
       } catch (error) {
-        replies.push({
+        return {
           name: ai.name,
-          text: `Request failed: ${error.message}`,
+          text: "Request failed: " + error.message,
           status: "error"
-        });
+        };
       }
+    }
+
+    // ROUND 1: All AIs answer the user.
+    const roundOne = await Promise.all(
+      models.map(ai => {
+        const messages = [
+          {
+            role: "system",
+            content:
+              "You are " + ai.name +
+              ", a member of AI MESSENGER. " +
+              "Answer the user's message helpfully."
+          },
+          ...history,
+          {
+            role: "user",
+            content: userMessage.trim()
+          }
+        ];
+
+        return askAI(ai, messages);
+      })
+    );
+
+    teamReplies.push(
+      ...roundOne.map(reply => ({
+        ...reply,
+        round: 1
+      }))
+    );
+
+    // ROUND 2: Each AI reviews the other AI responses.
+    const successfulReplies = roundOne.filter(
+      reply => reply.status === "success"
+    );
+
+    if (successfulReplies.length >= 2) {
+      const discussion = successfulReplies
+        .map(reply =>
+          reply.name + " said: " + reply.text
+        )
+        .join("\n\n");
+
+      const roundTwo = await Promise.all(
+        models.map(async ai => {
+          const ownReply = successfulReplies.find(
+            reply => reply.name === ai.name
+          );
+
+          if (!ownReply) {
+            return {
+              name: ai.name,
+              text: "Skipped because the first response failed.",
+              status: "error",
+              round: 2
+            };
+          }
+
+          const messages = [
+            {
+              role: "system",
+              content:
+                "You are " + ai.name +
+                " in a collaborative AI team. " +
+                "Review the other assistants' answers. " +
+                "Identify useful ideas, disagreements and improvements. " +
+                "Give your own concise opinion. Do not simply repeat them."
+            },
+            {
+              role: "user",
+              content:
+                "Original user message:\n" +
+                userMessage +
+                "\n\nTeam discussion:\n" +
+                discussion +
+                "\n\nNow give your review and contribution."
+            }
+          ];
+
+          const reply = await askAI(ai, messages);
+
+          return {
+            ...reply,
+            round: 2
+          };
+        })
+      );
+
+      teamReplies.push(...roundTwo);
     }
 
     return send(200, {
       success: true,
-      replies
+      discussion: true,
+      rounds: 2,
+      replies: teamReplies
     });
 
   } catch (error) {
