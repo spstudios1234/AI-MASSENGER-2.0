@@ -51,7 +51,7 @@
 
     const chat = document.getElementById("chat");
     chat.replaceChildren();
-    window.conversationHistory = [];
+    conversationHistory.length = 0;
     (rows || []).forEach(row => {
       const type = row.role === "user" ? "user" : row.role === "system" ? "system" : "ai";
       addMessage(row.speaker || (row.role === "user" ? "YOU" : "AI"), row.content, type);
@@ -92,7 +92,7 @@
   document.getElementById("sbSignUp").addEventListener("click", signUp);
   document.getElementById("sbSignOut").addEventListener("click", signOut);
 
-  db.auth.onAuthStateChange(async (_event, session) => {
+  db.auth.onAuthStateChange((_event, session) => {
     currentUser = session?.user || null;
     document.getElementById("sbSignIn").classList.toggle("hidden", !!currentUser);
     document.getElementById("sbSignUp").classList.toggle("hidden", !!currentUser);
@@ -106,12 +106,14 @@
       return;
     }
     status("Signed in · Loading chat history...");
-    try {
-      await loadLatestConversation();
-    } catch (error) {
-      status("History error: " + error.message);
-    }
-    authReady = true;
+    Promise.resolve().then(async () => {
+      try {
+        await loadLatestConversation();
+      } catch (error) {
+        status("History error: " + error.message);
+      }
+      authReady = true;
+    });
   });
 
   const originalSendMessage = window.sendMessage;
