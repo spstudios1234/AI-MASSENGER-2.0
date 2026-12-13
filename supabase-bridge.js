@@ -18,6 +18,7 @@
     <p id="sbAccountStatus" class="muted">Not signed in</p>
     <input id="sbEmail" type="email" autocomplete="email" placeholder="Email address" aria-label="Email address">
     <input id="sbPassword" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
+    <button id="sbGoogle" class="google-button" type="button"><span aria-hidden="true">G</span> CONTINUE WITH GOOGLE</button>
     <button id="sbSignIn" type="button">SIGN IN</button>
     <button id="sbSignUp" class="secondary" type="button">CREATE ACCOUNT</button>
     <button id="sbSignOut" class="secondary hidden" type="button">SIGN OUT</button>
@@ -62,6 +63,17 @@
     status("Signed in · Chat history loaded");
   }
 
+  async function signInWithGoogle() {
+    status("Connecting to Google...");
+    const { error } = await db.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: window.location.origin + window.location.pathname
+      }
+    });
+    if (error) status("Google sign-in: " + error.message);
+  }
+
   async function signIn() {
     const email = document.getElementById("sbEmail").value.trim();
     const password = document.getElementById("sbPassword").value;
@@ -88,12 +100,14 @@
     if (error) status(error.message);
   }
 
+  document.getElementById("sbGoogle").addEventListener("click", signInWithGoogle);
   document.getElementById("sbSignIn").addEventListener("click", signIn);
   document.getElementById("sbSignUp").addEventListener("click", signUp);
   document.getElementById("sbSignOut").addEventListener("click", signOut);
 
   db.auth.onAuthStateChange((_event, session) => {
     currentUser = session?.user || null;
+    document.getElementById("sbGoogle").classList.toggle("hidden", !!currentUser);
     document.getElementById("sbSignIn").classList.toggle("hidden", !!currentUser);
     document.getElementById("sbSignUp").classList.toggle("hidden", !!currentUser);
     document.getElementById("sbSignOut").classList.toggle("hidden", !currentUser);
